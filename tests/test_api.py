@@ -70,3 +70,15 @@ def test_conteos_tras_corrida(api, con):
     fuera = con.execute("select count(*) from concursos where fuente <> 'comprasmx'").fetchone()[0]
     assert len(r["fuera_de_comprasmx"]) == min(fuera, 50)
     assert {f["fuente"] for f in r["ultimas_corridas"]} == {"comprasmx", "senado", "dof"}
+
+
+def test_borrar_ia_la_vuelve_a_pedir(api, con):
+    r = api.post("/corridas", headers=H).json()
+    i = r["por_resumir"][0]["id"]
+    ia = {"resumen": "r"}
+    assert api.put(f"/concursos/{i}/ia", headers=H, json=ia).status_code == 200
+    assert i not in [c["id"] for c in api.post("/corridas", headers=H).json()["por_resumir"]]
+    assert api.delete(f"/concursos/{i}/ia").status_code == 401
+    assert api.delete(f"/concursos/{i}/ia", headers=H).status_code == 200
+    assert i in [c["id"] for c in api.post("/corridas", headers=H).json()["por_resumir"]]
+    assert api.delete("/concursos/999999/ia", headers=H).status_code == 404

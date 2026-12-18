@@ -76,6 +76,14 @@ def ia(concurso_id: int, lectura: Lectura, con: Con):
     return {"ok": True}
 
 
+@app.delete("/concursos/{concurso_id}/ia", dependencies=PROTEGIDO)
+def borrar_ia(concurso_id: int, con: Con):
+    """Quita la lectura para que la siguiente corrida la vuelva a pedir."""
+    if con.execute("update evaluaciones set ia = null where concurso_id = %s", (concurso_id,)).rowcount == 0:
+        raise HTTPException(404, f"No existe el concurso {concurso_id}")
+    return {"ok": True}
+
+
 @app.post("/alertas", dependencies=PROTEGIDO)
 def preparar(con: Con, semanal: bool = False):
     try:
