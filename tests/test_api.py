@@ -55,3 +55,18 @@ def test_corrida_simultanea(api, con):
 def test_alerta_durante_corrida(api, con):
     con.execute("select pg_advisory_lock(7216)")
     assert api.post("/alertas", headers=H).status_code == 409
+
+
+def test_conteos_exige_token(api):
+    assert api.get("/conteos").status_code == 401
+
+
+def test_conteos_tras_corrida(api, con):
+    api.post("/corridas", headers=H)
+    r = api.get("/conteos", headers=H).json()
+    total = sum(f["total"] for f in r["por_resultado"])
+    assert total == con.execute("select count(*) from evaluaciones").fetchone()[0]
+    assert {"fuente", "anio", "resultado", "total"} <= set(r["por_resultado"][0])
+    fuera = con.execute("select count(*) from concursos where fuente <> 'comprasmx'").fetchone()[0]
+    assert len(r["fuera_de_comprasmx"]) == min(fuera, 50)
+    assert {f["fuente"] for f in r["ultimas_corridas"]} == {"comprasmx", "senado", "dof"}

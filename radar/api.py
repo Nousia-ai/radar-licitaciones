@@ -91,3 +91,28 @@ def enviada(alerta_id: int, con: Con):
     except LookupError as e:
         raise HTTPException(404, str(e)) from None
     return {"ok": True}
+
+
+@app.get("/conteos", dependencies=PROTEGIDO)
+def conteos(con: Con):
+    """Solo lectura: para revisar a mano qué tiene la base."""
+    def filas(sql):
+        cur = con.execute(sql)
+        nombres = [c.name for c in cur.description]
+        return [dict(zip(nombres, f)) for f in cur.fetchall()]
+
+    return {
+        "por_resultado": filas(
+            "select c.fuente, extract(year from coalesce(c.publicado, c.primera_vez))::int as anio, "
+            "e.resultado, count(*)::int as total from evaluaciones e join concursos c on c.id = e.concurso_id "
+            "group by 1, 2, 3 order by 1, 2, 3"
+        ),
+        "fuera_de_comprasmx": filas(
+            "select c.fuente, c.numero, c.titulo, e.resultado, c.apertura, c.limite_bases from concursos c "
+            "left join evaluaciones e on e.concurso_id = c.id where c.fuente <> 'comprasmx' "
+            "order by c.primera_vez desc limit 50"
+        ),
+        "ultimas_corridas": filas(
+            "select distinct on (fuente) fuente, inicio, fin, ok, error from corridas order by fuente, inicio desc"
+        ),
+    }
