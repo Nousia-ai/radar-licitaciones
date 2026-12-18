@@ -1,0 +1,35 @@
+name: Pruebas e imagen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_USER: radar, POSTGRES_PASSWORD: prueba, POSTGRES_DB: radar_test}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install ".[dev]"
+      - run: pytest -q
+        env: {TEST_DATABASE_URL: "postgresql://radar:prueba@localhost/radar_test"}
+  imagen:
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          tags: ghcr.io/nousia-ai/radar-licitaciones:latest,ghcr.io/nousia-ai/radar-licitaciones:${{ github.sha }}

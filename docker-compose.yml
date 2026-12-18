@@ -1,0 +1,16 @@
+# Sin "ports": el servicio solo es visible en las redes internas de n8n y Postgres.
+# Los nombres de las redes se confirman en el VPS con `docker network ls`.
+services:
+  radar:
+    image: ghcr.io/nousia-ai/radar-licitaciones:latest  # la construye GitHub Actions
+    container_name: radar-soecic
+    restart: unless-stopped
+    env_file: .env
+    mem_limit: 1536m
+    tmpfs: ["/tmp:size=400m"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    networks: [n8n, postgres]
+networks:
+  n8n: {external: true, name: n8n_default}
+  postgres: {external: true, name: postgresql-dfc6_default}
